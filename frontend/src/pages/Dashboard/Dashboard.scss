@@ -1,0 +1,303 @@
+$sidebar-width: 280px;
+$garden-green: #2f8751;
+$garden-green-dark: #244332;
+$garden-green-soft: #eaf8ee;
+$garden-mint: #dff3e8;
+
+.dashboard-wrapper {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    overflow: hidden;
+    transition: all 0.3s ease-in-out;
+    background:
+        radial-gradient(circle at 8% 12%, rgba(115, 190, 133, 0.2), transparent 24%),
+        radial-gradient(circle at 92% 4%, rgba(95, 173, 128, 0.16), transparent 24%),
+        linear-gradient(135deg, #f4fbf5 0%, $garden-green-soft 48%, #f8fdf9 100%);
+
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        border-radius: 65% 35% 58% 42%;
+        pointer-events: none;
+        background: linear-gradient(135deg, rgba(86, 168, 109, 0.1), rgba(185, 225, 172, 0.18));
+    }
+
+    &::before {
+        width: 300px;
+        height: 300px;
+        left: -120px;
+        bottom: 8%;
+        transform: rotate(24deg);
+    }
+
+    &::after {
+        width: 240px;
+        height: 240px;
+        right: -90px;
+        top: 18%;
+        transform: rotate(-18deg);
+    }
+
+    @media (min-width: 992px) {
+        &.sidebar-open {
+            padding-left: calc(#{$sidebar-width} + 20px);
+        }
+
+        &.sidebar-closed {
+            padding-left: 20px;
+        }
+    }
+}
+
+.dashboard-container {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+}
+
+.dashboard-hero {
+    padding: 30px;
+    border: 1px solid rgba(64, 128, 84, 0.12);
+    border-radius: 8px;
+    color: $garden-green-dark;
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(239, 250, 242, 0.86)),
+        radial-gradient(circle at 92% 20%, rgba(126, 200, 115, 0.2), transparent 28%);
+    box-shadow: 0 22px 60px rgba(54, 107, 72, 0.12);
+    backdrop-filter: blur(12px);
+
+    h2 {
+        margin: 8px 0 8px;
+        font-size: 2rem;
+        letter-spacing: 0;
+    }
+}
+
+.dashboard-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: $garden-green;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    &::before {
+        content: "";
+        width: 10px;
+        height: 16px;
+        border-radius: 70% 30% 70% 30%;
+        background: #57a86d;
+        transform: rotate(28deg);
+    }
+}
+
+.dashboard-subtitle {
+    max-width: 620px;
+    color: #63806d;
+    line-height: 1.6;
+}
+
+.dashboard-sync-btn {
+    min-height: 44px;
+    border: none;
+    color: #ffffff;
+    font-weight: 700;
+    background: linear-gradient(135deg, $garden-green, #63b96f);
+    box-shadow: 0 14px 24px rgba(47, 135, 81, 0.22);
+
+    &:hover,
+    &:focus {
+        color: #ffffff;
+        background: linear-gradient(135deg, #287548, #56ab64);
+        box-shadow: 0 16px 30px rgba(47, 135, 81, 0.28);
+    }
+}
+
+.garden-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18px 46px rgba(54, 107, 72, 0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: auto -28px -42px auto;
+        width: 110px;
+        height: 110px;
+        border-radius: 65% 35% 65% 35%;
+        background: rgba(126, 200, 115, 0.12);
+        transform: rotate(32deg);
+    }
+
+    &:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 24px 58px rgba(54, 107, 72, 0.16);
+    }
+
+    h5 {
+        color: #213d2e;
+    }
+}
+
+.garden-icon {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #42a461, #7ec873);
+    box-shadow: 0 12px 24px rgba(66, 164, 97, 0.22);
+}
+
+.status-badge {
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-weight: 700;
+
+    &.online {
+        color: #24693f;
+        background: #e2f6e7 !important;
+        border: 1px solid rgba(47, 135, 81, 0.2);
+    }
+
+    &.offline {
+        color: #6b7f72;
+        background: #eef3ef !important;
+        border: 1px solid rgba(107, 127, 114, 0.16);
+    }
+}
+
+.sensor-brief {
+    border: 1px solid #d8e8dc;
+    background: linear-gradient(135deg, #f8fdf9, #eef9f1);
+
+    > div {
+        min-width: 30%;
+    }
+}
+
+.sensor-temp {
+    color: #d26a3f;
+}
+
+.sensor-air {
+    color: #2f9d78;
+}
+
+.sensor-soil {
+    color: $garden-green;
+}
+
+.device-status {
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+}
+
+.status-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    color: #6b7f72;
+    font-size: 0.84rem;
+    font-weight: 700;
+    background: #f1f6f2;
+    border: 1px solid #dceadf;
+
+    &.active {
+        color: #24693f;
+        background: #e2f6e7;
+        border-color: rgba(47, 135, 81, 0.26);
+    }
+}
+
+.section-heading {
+    color: $garden-green-dark;
+
+    span {
+        width: 36px;
+        height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        color: $garden-green;
+        background: #e2f6e7;
+    }
+}
+
+.irrigation-log-card {
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 18px 46px rgba(54, 107, 72, 0.1);
+
+    table {
+        color: #314a3b;
+    }
+
+    thead {
+        background: #eef9f1;
+
+        th {
+            color: #607968;
+            border-bottom: 1px solid #d8e8dc;
+            font-size: 0.76rem;
+            letter-spacing: 0.04em;
+        }
+    }
+
+    tbody tr {
+        transition: background-color 0.2s ease;
+
+        &:hover {
+            background-color: #f8fdf9;
+        }
+    }
+
+    td {
+        border-color: #edf4ef;
+    }
+}
+
+.mode-badge {
+    color: $garden-green !important;
+    background: #e2f6e7 !important;
+    border: 1px solid rgba(47, 135, 81, 0.22);
+    border-radius: 999px;
+    padding: 7px 10px;
+}
+
+.x-small {
+    font-size: 0.75rem;
+}
+
+@media (max-width: 768px) {
+    .dashboard-wrapper {
+        padding: 24px 12px;
+    }
+
+    .dashboard-hero {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 18px;
+        padding: 24px;
+    }
+
+    .dashboard-sync-btn {
+        width: 100%;
+    }
+}
