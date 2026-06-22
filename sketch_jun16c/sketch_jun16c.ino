@@ -6,13 +6,13 @@
 // ==========================================
 // CẤU HÌNH WIFI
 // ==========================================
-const char* WIFI_SSID = "";
-const char* WIFI_PASSWORD = "";
+const char* WIFI_SSID = "your_username";
+const char* WIFI_PASSWORD = "your_password";
 
 // ==========================================
 // CẤU HÌNH MQTT BROKER
 // ==========================================
-const char* MQTT_BROKER = "";  // IP máy tính chạy server (thay đổi theo IP)
+const char* MQTT_BROKER = "your_ip";  // IP máy tính chạy server (thay đổi theo IP)
 const int MQTT_PORT = 1883;
 const char* MQTT_CLIENT_ID = "ESP32_001";  // ID thiết bị (phải unique)
 
