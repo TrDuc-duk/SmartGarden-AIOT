@@ -1,7 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Container, Row, Col, Card, Button, Table, Spinner, Badge, ProgressBar } from "react-bootstrap";
 import { io } from "socket.io-client";
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    BarElement,
+    Tooltip,
+    Legend,
+    Filler
+} from "chart.js";
+import { Line, Bar } from "react-chartjs-2";
 import {
     fetchGardenById,
     fetchRealtimeGarden,
@@ -13,6 +25,23 @@ import {
 } from "../../services/UserServices";
 import { toast } from "react-toastify";
 import "./Sensor.scss";
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    BarElement,
+    Tooltip,
+    Legend,
+    Filler
+);
+
+const SENSOR_SERIES = {
+    temperature: { label: "Temperature", unit: "°C", color: "#f97373", dark: "#dc3545" },
+    airHumidity: { label: "Air Humidity", unit: "%", color: "#60a5fa", dark: "#2563eb" },
+    soilMoisture: { label: "Soil Moisture", unit: "%", color: "#34d399", dark: "#059669" }
+};
 
 const Sensor = ({ isSidebarOpen }) => {
     const { id } = useParams();
@@ -94,7 +123,7 @@ const Sensor = ({ isSidebarOpen }) => {
                     recordedAt: newData.timestamp || newData.recordedAt || new Date().toISOString()
 
                 };
-                return [logEntry, ...prevLogs].slice(0, 10);
+                return [logEntry, ...prevLogs].slice(0, 500);
 
             });
             console.log(" Đã cập nhật UI cho vườn:", currentId);
@@ -246,6 +275,182 @@ const Sensor = ({ isSidebarOpen }) => {
             setActionLoading(false);
         }
     };
+
+    const chartLogs = useMemo(() => (
+        [...logs]
+            .map(log => ({
+                ...log,
+                chartDate: new Date(log.recordedAt || log.timestamp || Date.now()),
+                temperature: Number(log.temperature),
+                airHumidity: Number(log.airHumidity),
+                soilMoisture: Number(log.soilMoisture)
+            }))
+            .filter(log => !Number.isNaN(log.chartDate.getTime()))
+            .sort((a, b) => a.chartDate - b.chartDate)
+            .slice(-120)
+    ), [logs]);
+
+    const dailyAverages = useMemo(() => {
+        const grouped = chartLogs.reduce((days, log) => {
+            const key = `${log.chartDate.getFullYear()}-${String(log.chartDate.getMonth() + 1).padStart(2, "0")}-${String(log.chartDate.getDate()).padStart(2, "0")}`;
+            if (!days[key]) {
+                days[key] = {
+                    date: key,
+                    temperature: [],
+                    airHumidity: [],
+                    soilMoisture: []
+                };
+            }
+
+            Object.keys(SENSOR_SERIES).forEach(field => {
+                if (Number.isFinite(log[field])) days[key][field].push(log[field]);
+            });
+            return days;
+        }, {});
+
+        return Object.values(grouped).slice(-7).map(day => ({
+            date: day.date,
+            ...Object.keys(SENSOR_SERIES).reduce((averages, field) => {
+                averages[field] = day[field].length
+                    ? Number((day[field].reduce((sum, value) => sum + value, 0) / day[field].length).toFixed(1))
+                    : null;
+                return averages;
+            }, {})
+        }));
+    }, [chartLogs]);
+
+    const latestChartValues = useMemo(() => {
+        const latest = chartLogs[chartLogs.length - 1] || {};
+        return Object.keys(SENSOR_SERIES).reduce((values, field) => {
+            values[field] = Number.isFinite(latest[field]) ? latest[field] : null;
+            return values;
+        }, {});
+    }, [chartLogs]);
+
+    const timeLabels = useMemo(() => chartLogs.map(log => (
+        log.chartDate.toLocaleString("vi-VN", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+        })
+    )), [chartLogs]);
+
+    const makeGradient = useCallback((context, topColor, bottomColor) => {
+        const { chart } = context;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return bottomColor;
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        gradient.addColorStop(0, topColor);
+        gradient.addColorStop(1, bottomColor);
+        return gradient;
+    }, []);
+
+    const trendData = useMemo(() => ({
+        labels: timeLabels,
+        datasets: Object.entries(SENSOR_SERIES).map(([field, series], index) => ({
+            label: series.label,
+            data: chartLogs.map(log => Number.isFinite(log[field]) ? log[field] : null),
+            borderColor: series.dark,
+            backgroundColor: index === 0
+                ? context => makeGradient(context, "rgba(249, 115, 115, .30)", "rgba(249, 115, 115, 0)")
+                : "transparent",
+            borderWidth: index === 0 ? 3 : 2.3,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBorderWidth: 3,
+            pointHoverBackgroundColor: "#ffffff",
+            tension: 0.42,
+            fill: index === 0,
+            spanGaps: true
+        }))
+    }), [chartLogs, makeGradient, timeLabels]);
+
+    const createBarData = useCallback(field => {
+        const series = SENSOR_SERIES[field];
+        return {
+            labels: dailyAverages.map(day => new Date(`${day.date}T00:00:00`).toLocaleDateString("vi-VN", {
+                day: "2-digit",
+                month: "2-digit"
+            })),
+            datasets: [{
+                label: series.label,
+                data: dailyAverages.map(day => day[field]),
+                backgroundColor: context => makeGradient(
+                    context,
+                    `${series.color}f2`,
+                    `${series.dark}b8`
+                ),
+                hoverBackgroundColor: series.dark,
+                borderWidth: 0,
+                borderRadius: 10,
+                borderSkipped: false,
+                maxBarThickness: 38
+            }]
+        };
+    }, [dailyAverages, makeGradient]);
+
+    const commonOptions = useMemo(() => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 900, easing: "easeOutQuart" },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+            legend: {
+                position: "top",
+                align: "end",
+                labels: {
+                    color: "#64748b",
+                    usePointStyle: true,
+                    pointStyle: "circle",
+                    boxWidth: 7,
+                    boxHeight: 7,
+                    padding: 18,
+                    font: { size: 11, weight: "600" }
+                }
+            },
+            tooltip: {
+                backgroundColor: "rgba(15, 23, 42, .94)",
+                titleColor: "#ffffff",
+                bodyColor: "#e2e8f0",
+                padding: 12,
+                cornerRadius: 10,
+                displayColors: true,
+                boxPadding: 5
+            }
+        },
+        scales: {
+            x: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: {
+                    color: "#94a3b8",
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: 7,
+                    font: { size: 10, weight: "600" }
+                }
+            },
+            y: {
+                beginAtZero: true,
+                border: { display: false },
+                grid: { color: "rgba(148, 163, 184, .14)", drawTicks: false },
+                ticks: {
+                    color: "#94a3b8",
+                    padding: 10,
+                    font: { size: 10, weight: "600" }
+                }
+            }
+        }
+    }), []);
+
+    const barOptions = useMemo(() => ({
+        ...commonOptions,
+        plugins: {
+            ...commonOptions.plugins,
+            legend: { display: false }
+        }
+    }), [commonOptions]);
 
     if (loading) {
         return (
@@ -453,6 +658,57 @@ const Sensor = ({ isSidebarOpen }) => {
                         </Card>
                     </Col>
                 </Row>
+
+                <section className="sensor-analytics mt-4">
+                    <div className="analytics-heading">
+                        <div>
+                            <span className="analytics-eyebrow">SMART ANALYTICS</span>
+                            <h3>Sensor insights</h3>
+                            <p>Live trends and seven-day averages from your garden.</p>
+                        </div>
+                        <div className="analytics-status">
+                            <span className="pulse-indicator"></span>
+                            {chartLogs.length} readings synced
+                        </div>
+                    </div>
+
+                    <Row className="g-4">
+                        <Col xl={12}>
+                            <SensorChartCard
+                                title="Garden climate overview"
+                                subtitle="Temperature, air humidity and soil moisture over time"
+                                icon="line-chart"
+                                accent="violet"
+                                value={`${chartLogs.length} points`}
+                                wide
+                            >
+                                {chartLogs.length ? (
+                                    <Line data={trendData} options={commonOptions} />
+                                ) : (
+                                    <ChartEmptyState />
+                                )}
+                            </SensorChartCard>
+                        </Col>
+
+                        {Object.entries(SENSOR_SERIES).map(([field, series]) => (
+                            <Col xl={4} md={6} key={field}>
+                                <SensorChartCard
+                                    title={series.label}
+                                    subtitle="Daily average · last 7 days"
+                                    icon={field === "temperature" ? "thermometer-half" : field === "airHumidity" ? "tint" : "leaf"}
+                                    accent={field === "temperature" ? "coral" : field === "airHumidity" ? "blue" : "green"}
+                                    value={latestChartValues[field] !== null ? `${latestChartValues[field]}${series.unit}` : "--"}
+                                >
+                                    {dailyAverages.length ? (
+                                        <Bar data={createBarData(field)} options={barOptions} />
+                                    ) : (
+                                        <ChartEmptyState />
+                                    )}
+                                </SensorChartCard>
+                            </Col>
+                        ))}
+                    </Row>
+                </section>
             </Container>
         </div>
     );
@@ -474,6 +730,36 @@ const SensorMetricCard = ({ icon, color, label, value, unit, subtext }) => (
             </Card.Body>
         </Card>
     </Col>
+);
+
+const SensorChartCard = ({ title, subtitle, icon, accent, value, children, wide = false }) => (
+    <Card className={`sensor-chart-card sensor-chart-card--${accent} border-0 h-100 ${wide ? "sensor-chart-card--wide" : ""}`}>
+        <Card.Body>
+            <div className="chart-card-header">
+                <div className="chart-title-group">
+                    <span className="chart-icon">
+                        <i className={`fa fa-${icon}`}></i>
+                    </span>
+                    <div>
+                        <h5>{title}</h5>
+                        <p>{subtitle}</p>
+                    </div>
+                </div>
+                <span className="chart-current-value">{value}</span>
+            </div>
+            <div className="sensor-chart-area">
+                {children}
+            </div>
+        </Card.Body>
+    </Card>
+);
+
+const ChartEmptyState = () => (
+    <div className="chart-empty-state">
+        <span className="chart-empty-icon"><i className="fa fa-area-chart"></i></span>
+        <strong>Waiting for sensor history</strong>
+        <small>New readings will appear here automatically.</small>
+    </div>
 );
 
 const ControlSwitch = ({ label, icon, active, color, onToggle, loading, showInput, duration, setDuration }) => (
